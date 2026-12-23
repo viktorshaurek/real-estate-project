@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="mk">
+<head>
+<meta charset="utf-8">
+<title>Зграда и стан во 360°</title>
+<meta name="description" content="Интерактивна 3D прошетка: зграда на зајдисонце, стан од 89 m² на прв кат и сите соби во 360°.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#fff6ea;--dim:#e9d9c8;--glass:rgba(58,44,40,.52);--line:rgba(255,236,214,.22);--sun:#ffb66b;--deep:#1d1517}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--deep);color:var(--ink);font:16px/1.45 Onest,"Segoe UI",system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+[hidden]{display:none!important}
+.glass{background:var(--glass);border:1px solid var(--line);-webkit-backdrop-filter:blur(20px) saturate(1.3);backdrop-filter:blur(20px) saturate(1.3);box-shadow:0 18px 50px rgba(20,10,10,.35)}
+.go{background:var(--ink);color:#2a1c18;font-weight:600;border-radius:12px;min-height:48px;padding:0 20px;display:inline-flex;align-items:center;justify-content:center;gap:10px}
+.go:hover{background:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:fixed;inset:0;overflow:hidden;background:#c9a58d;touch-action:none;user-select:none;-webkit-user-select:none}
+#stage>canvas,#stage>video,#stage>img{position:absolute;max-width:none;object-fit:fill;transition:opacity .28s,left .5s cubic-bezier(.4,0,.2,1)}
+#stage>img{transition:opacity .45s,left .5s cubic-bezier(.4,0,.2,1),transform .6s cubic-bezier(.6,0,.3,1)}
+#stage>#gl{inset:0;width:100%;height:100%}
+.off{opacity:0;pointer-events:none}
+#ring{cursor:grab}#gl{cursor:grab}.grab{cursor:grabbing!important}
+#over{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:opacity .3s}
+#over polygon{fill:rgba(255,182,107,.2);stroke:#ffd9ab;stroke-width:2;stroke-linejoin:round;pointer-events:auto;cursor:pointer;transition:fill .2s;animation:glow 2.6s ease-in-out infinite}
+#over polygon:hover,#over.sel polygon{fill:rgba(255,182,107,.46)}
+@keyframes glow{50%{fill:rgba(255,182,107,.36)}}
+.pin{position:absolute;left:0;top:0;transform:translate(-50%,-50%);white-space:nowrap}
+#flatpin{transform:translate(-50%,-100%);padding:9px 14px;border-radius:12px;font-weight:600;min-height:44px}
+#flatpin::after{content:"";position:absolute;left:50%;bottom:-15px;width:2px;height:15px;background:#ffd9ab}
+#flatpin small{display:block;font-weight:400;font-size:13px;color:var(--dim)}
+.dot{display:flex;align-items:center;gap:8px;padding:0 14px 0 6px;min-height:44px;border-radius:22px;font-weight:600;font-size:15px}
+.dot i,.link i{width:32px;height:32px;border-radius:50%;background:var(--ink);display:grid;place-items:center;flex:none}
+.dot i::before,.link i::before{content:"";width:10px;height:10px;border-radius:50%;background:#d9742f}
+.dot:hover,.link:hover{background:rgba(90,62,50,.8)}
+.link{display:flex;align-items:center;gap:8px;padding:0 14px 0 6px;min-height:44px;border-radius:22px;font-weight:600;font-size:15px}
+#hint{position:absolute;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);padding:10px 16px;border-radius:12px;font-size:15px;transition:opacity .5s;pointer-events:none;display:flex;gap:10px;align-items:center;white-space:nowrap}
+#hint svg{width:26px;height:18px}
+#skip{position:absolute;left:50%;bottom:calc(26px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:6}
+#load{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;background:linear-gradient(#8d8ba6,#e0b08c 62%,#5b4238);z-index:20;transition:opacity .6s;text-align:center;padding:24px}
+#load h1{margin:0;font-size:clamp(32px,6vw,52px);line-height:1.05;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+#bar{width:min(320px,70vw);height:6px;border-radius:3px;background:rgba(255,255,255,.3);overflow:hidden}#bar b{display:block;height:100%;width:0;background:#fff}
+</style>
+<main id="stage">
+  <canvas id="ring" tabindex="0" aria-label="Зградата, влечи за да ја вртиш"></canvas>
+  <img id="flat" class="off" alt="Станот одозгора">
+  <canvas id="gl" class="off" tabindex="0" aria-label="Поглед 360 степени во собата"></canvas>
+  <video id="v0" class="off" playsinline muted preload="auto"></video>
+  <video id="v1" class="off" playsinline muted preload="auto"></video>
+  <svg id="over"></svg>
+  <button id="flatpin" class="pin glass" hidden></button>
+  <div id="dots"></div>
+  <div id="hint" class="glass off"><svg viewBox="0 0 26 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4 1 9l5 5M20 4l5 5-5 5M1 9h24"/></svg><span id="hintt"></span></div>
+  <button id="skip" class="go" hidden></button>
+  <div id="load"><h1 id="loadh">Зграда и стан во 360°</h1><div id="bar"><b></b></div></div>
+</main>
+
+<style>
+#top{position:fixed;left:calc(20px + env(safe-area-inset-left));top:calc(18px + env(safe-area-inset-top));display:flex;gap:10px;z-index:8;align-items:center}
+#top button{min-height:44px;padding:0 16px;border-radius:12px;font-weight:600;display:flex;align-items:center;gap:8px}
+#top button:hover{background:rgba(90,62,50,.8)}
+#top svg{width:18px;height:18px}
+#panel{position:fixed;right:calc(24px + env(safe-area-inset-right));top:50%;transform:translateY(-50%);width:300px;max-height:calc(100dvh - 40px);overflow:auto;border-radius:22px;padding:18px;z-index:7;scrollbar-width:none;transition:opacity .35s,transform .35s}
+#panel.away{opacity:0;pointer-events:none;transform:translateY(-50%) translateX(30px)}
+#panel h2{margin:0 0 12px;font-size:28px;line-height:1.05;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+#big{position:relative;border-radius:14px;overflow:hidden;aspect-ratio:16/9;background:#4c3a36}
+#big img{width:100%;height:100%;object-fit:cover;display:block}
+#big span{position:absolute;left:12px;bottom:9px;font-weight:600;text-shadow:0 1px 8px #000a}
+#big button{position:absolute;top:0;bottom:0;width:48px;display:grid;place-items:center}#big button:hover{background:linear-gradient(90deg,#0006,#0000)}
+#big #nx:hover{background:linear-gradient(-90deg,#0006,#0000)}#big #pv{left:0}#big #nx{right:0}#big svg{width:22px;height:22px;filter:drop-shadow(0 1px 4px #000a)}
+#list{display:grid;gap:6px;margin-top:10px}
+#list button{position:relative;height:44px;border-radius:11px;overflow:hidden;text-align:left;padding:0 13px;font-weight:600;font-size:15px;background:#5b4640 center/cover;text-shadow:0 1px 6px #000c}
+#list button::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(48,34,31,.86) 25%,rgba(48,34,31,.12));transition:background .2s}
+#list button:hover::before{background:linear-gradient(90deg,rgba(100,66,50,.86) 25%,rgba(100,66,50,.1))}
+#list button[aria-current=true]::before{background:linear-gradient(90deg,#e88a42 25%,rgba(232,138,66,.15))}
+#list button span{position:relative}
+#apt{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+#apt h3{margin:0;font-size:19px;line-height:1.2}#apt dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;margin:9px 0 14px;font-size:14.5px;line-height:1.35}#apt dt{color:var(--dim)}#apt dd{margin:0;font-weight:500}
+#apt .go{width:100%;position:sticky;bottom:0;box-shadow:0 -6px 18px rgba(40,26,22,.35)}
+@media (max-width:760px),(max-aspect-ratio:1/1){
+ #stage{inset:0 0 auto 0;height:min(56dvh,86vw);transition:height .4s}
+ body.in #stage{height:100dvh}
+ #panel{left:0;right:0;top:min(56dvh,86vw);transform:none;width:auto;max-height:none;bottom:0;border-radius:0;border-width:1px 0 0;padding:16px max(16px,env(safe-area-inset-left)) calc(18px + env(safe-area-inset-bottom));background:linear-gradient(#4a3731,#2a1d1c);box-shadow:none}
+ #panel.away{transform:translateY(40px)}
+ #panel h2{font-size:26px}#big{display:none}
+ #list{grid-template-columns:1fr 1fr}
+ #list button{height:46px}#apt{margin-top:13px;padding-top:13px}
+ body.in #panel{top:auto;background:linear-gradient(#2a1d1c00,#2a1d1cd9 30%);border:0;-webkit-backdrop-filter:none;backdrop-filter:none;padding-top:30px;overflow:visible}
+ body.in #panel h2,body.in #apt{display:none}
+ body.in #list{display:flex;overflow-x:auto;scroll-snap-type:x proximity;margin:0 -16px;padding:4px 16px;scrollbar-width:none}
+ body.in #list button{flex:0 0 132px;scroll-snap-align:center}
+ #hint{bottom:14px;font-size:14px}body.in #hint{bottom:calc(112px + env(safe-area-inset-bottom))}#skip{bottom:calc(20px + env(safe-area-inset-bottom))}
+ #top{left:12px;top:calc(12px + env(safe-area-inset-top))}
+ .dot{font-size:13px;padding:0 9px 0 3px;min-height:30px;gap:5px}.dot i{width:22px;height:22px}.dot i::before{width:8px;height:8px}
+ #flatpin{padding:6px 10px;font-size:14px;min-height:0}
+}
+@media (max-height:900px) and (min-width:761px){#list button{height:38px}#list{gap:5px}#big{aspect-ratio:2.3}}
+@media (max-height:780px) and (min-width:761px){#big{display:none}}
+@media (max-height:620px) and (min-width:761px){#big{display:none}#panel h2{font-size:22px}#list button{height:36px}}
+</style>
+<div id="top">
+  <button id="back" class="glass" hidden><svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 3 5 9l6 6"/></svg><span></span></button>
+  <button id="lang" class="glass" aria-label="English">EN</button>
+</div>
+<aside id="panel" class="glass away">
+  <h2 id="ptitle"></h2>
+  <div id="big"><img alt=""><span></span>
+    <button id="pv"><svg viewBox="0 0 22 22" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m14 4-7 7 7 7"/></svg></button>
+    <button id="nx"><svg viewBox="0 0 22 22" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m8 4 7 7-7 7"/></svg></button></div>
+  <div id="list"></div>
+  <div id="apt"><h3></h3><dl></dl><button class="go"></button></div>
+</aside>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

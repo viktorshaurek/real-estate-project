@@ -1,0 +1,12 @@
+# big working files: they stay on the computer that rendered them
+blender/kadri/
+blender/web_kadri/
+blender/shot_*.mp4
+blender/log_*.txt
+blender/GOTOVO*.txt
+blender/*.png
+work/
+*.blend1
+__pycache__/
+.DS_Store
+Thumbs.db
